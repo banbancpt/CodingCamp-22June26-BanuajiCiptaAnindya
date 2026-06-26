@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Expense &amp; Budget Visualizer</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="container">
+    <h1 class="app-title">Expense &amp; Budget Visualizer</h1>
+
+    <!-- Total Balance -->
+    <div class="card balance-card">
+      <p class="balance-label">TOTAL BALANCE</p>
+      <p class="balance-amount" id="totalBalance">$0.00</p>
+    </div>
+
+    <!-- Add Transaction Form -->
+    <div class="card form-card">
+      <h2 class="section-title">Add Transaction</h2>
+      <form id="transactionForm" novalidate>
+        <div class="form-group">
+          <label for="itemName">Item Name</label>
+          <input type="text" id="itemName" placeholder="e.g. Coffee" autocomplete="off" />
+          <span class="error-msg" id="itemNameError">Item name is required.</span>
+        </div>
+        <div class="form-group">
+          <label for="amount">Amount</label>
+          <input type="number" id="amount" placeholder="e.g. 5.00" min="0.01" step="0.01" autocomplete="off" />
+          <span class="error-msg" id="amountError">Please enter a valid amount.</span>
+        </div>
+        <div class="form-group">
+          <label for="category">Category</label>
+          <div class="category-row">
+            <select id="category"></select>
+            <button type="button" id="openCatModal" class="btn-new-cat" aria-label="Add new category">＋ New</button>
+          </div>
+        </div>
+        <button type="submit" class="btn-add">Add Transaction</button>
+      </form>
+    </div>
+
+    <!-- Transactions + Chart -->
+    <div class="bottom-grid">
+      <!-- Transaction List -->
+      <div class="card list-card">
+        <div class="list-header">
+          <h2 class="section-title">Transactions</h2>
+          <div class="sort-controls">
+            <label for="sortSelect" class="sort-label">Sort:</label>
+            <select id="sortSelect" class="sort-select">
+              <option value="date-desc">Date ↓</option>
+              <option value="date-asc">Date ↑</option>
+              <option value="amount-desc">Amount ↓</option>
+              <option value="amount-asc">Amount ↑</option>
+              <option value="category-asc">Category A–Z</option>
+              <option value="category-desc">Category Z–A</option>
+            </select>
+          </div>
+        </div>
+        <div class="transaction-list" id="transactionList">
+          <p class="empty-msg" id="emptyMsg">No transactions yet.</p>
+        </div>
+      </div>
+
+      <!-- Pie Chart -->
+      <div class="card chart-card">
+        <h2 class="section-title">Spending by Category</h2>
+        <!-- shown only when there is data -->
+        <div id="chartWrapper" style="display:none;">
+          <canvas id="spendingChart"></canvas>
+          <div id="chartLegend" class="chart-legend"></div>
+        </div>
+        <p class="empty-msg" id="chartEmptyMsg">Add transactions to see the chart.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Category Modal -->
+  <div class="modal-overlay" id="catModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <h3 class="modal-title" id="modalTitle">New Category</h3>
+      <div class="form-group">
+        <label for="newCatName">Category Name</label>
+        <input type="text" id="newCatName" placeholder="e.g. Health" autocomplete="off" maxlength="30" />
+        <span class="error-msg" id="newCatError">Please enter a unique category name.</span>
+      </div>
+      <div class="form-group">
+        <label for="newCatColor">Color</label>
+        <input type="color" id="newCatColor" value="#a855f7" class="color-picker" />
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="closeCatModal" class="btn-cancel">Cancel</button>
+        <button type="button" id="confirmCat" class="btn-confirm">Add Category</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
