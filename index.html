@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -9,7 +9,10 @@
 </head>
 <body>
   <div class="container">
-    <h1 class="app-title">Expense &amp; Budget Visualizer</h1>
+    <div class="app-header">
+      <h1 class="app-title">Expense &amp; Budget Visualizer</h1>
+      <button id="themeToggle" class="btn-theme" aria-label="Toggle dark/light mode">🌙</button>
+    </div>
 
     <!-- Total Balance -->
     <div class="card balance-card">
@@ -40,6 +43,21 @@
         </div>
         <button type="submit" class="btn-add">Add Transaction</button>
       </form>
+    </div>
+
+    <!-- Spending Limit -->
+    <div class="card limit-card">
+      <div class="limit-row">
+        <div>
+          <h2 class="section-title">Spending Limit</h2>
+          <p class="limit-hint">Transactions above this amount will be highlighted.</p>
+        </div>
+        <div class="limit-input-wrap">
+          <span class="limit-prefix">$</span>
+          <input type="number" id="spendLimit" class="limit-input" placeholder="e.g. 50" min="0" step="0.01" autocomplete="off" />
+          <button type="button" id="clearLimit" class="btn-clear-limit" aria-label="Clear limit">✕</button>
+        </div>
+      </div>
     </div>
 
     <!-- Transactions + Chart -->
@@ -75,8 +93,27 @@
         </div>
         <p class="empty-msg" id="chartEmptyMsg">Add transactions to see the chart.</p>
       </div>
+    </div><!-- /.bottom-grid -->
+
+    <!-- Monthly Summary -->
+    <div class="card summary-card">
+      <div class="summary-header">
+        <button class="btn-month-nav" id="prevMonth" aria-label="Previous month">&#8592;</button>
+        <div class="summary-title-block">
+          <h2 class="section-title" id="summaryMonthLabel"></h2>
+          <p class="summary-total-label">Total Spent: <span id="summaryTotal" class="summary-total-amount">$0.00</span></p>
+        </div>
+        <button class="btn-month-nav" id="nextMonth" aria-label="Next month">&#8594;</button>
+      </div>
+      <!-- Per-category progress bars -->
+      <div id="summaryBreakdown" class="summary-breakdown"></div>
+      <!-- Filtered transaction rows -->
+      <div id="summaryList" class="summary-list">
+        <p class="empty-msg" id="summaryEmptyMsg">No transactions this month.</p>
+      </div>
     </div>
-  </div>
+
+  </div><!-- /.container -->
 
   <!-- Add Category Modal -->
   <div class="modal-overlay" id="catModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">

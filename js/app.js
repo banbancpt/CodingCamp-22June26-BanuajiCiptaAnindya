@@ -19,6 +19,7 @@ const DEFAULT_CATEGORIES = [
 let transactions = loadJSON(STORAGE_KEY_TX,   []);
 let categories   = loadJSON(STORAGE_KEY_CATS, DEFAULT_CATEGORIES);
 let sortOrder    = 'date-desc';
+let spendLimit   = parseFloat(localStorage.getItem('expense_limit') || '0') || 0;
 let chart        = null;
 
 /* =====================
@@ -37,6 +38,10 @@ const sortSelect      = document.getElementById('sortSelect');
 const chartWrapper    = document.getElementById('chartWrapper');
 const chartEmptyMsg   = document.getElementById('chartEmptyMsg');
 const chartLegend     = document.getElementById('chartLegend');
+
+// Spending limit
+const spendLimitInput = document.getElementById('spendLimit');
+const clearLimitBtn   = document.getElementById('clearLimit');
 
 // Modal elements
 const openCatModal  = document.getElementById('openCatModal');
@@ -86,6 +91,29 @@ function renderCategorySelect() {
     categorySelect.value = current;
   }
 }
+
+/* =====================
+   Spending Limit
+   ===================== */
+
+// Restore saved limit on load
+if (spendLimit > 0) spendLimitInput.value = spendLimit;
+
+spendLimitInput.addEventListener('input', () => {
+  const val = parseFloat(spendLimitInput.value);
+  spendLimit = (!isNaN(val) && val > 0) ? parseFloat(val.toFixed(2)) : 0;
+  localStorage.setItem('expense_limit', spendLimit);
+  renderList();
+  renderSummary();
+});
+
+clearLimitBtn.addEventListener('click', () => {
+  spendLimitInput.value = '';
+  spendLimit = 0;
+  localStorage.setItem('expense_limit', 0);
+  renderList();
+  renderSummary();
+});
 
 /* =====================
    Modal Logic
@@ -230,6 +258,7 @@ function render() {
   renderBalance();
   renderList();
   renderChart();
+  renderSummary();
 }
 
 function renderBalance() {
@@ -247,16 +276,16 @@ function renderList() {
   emptyMsg.style.display = 'none';
 
   getSorted(transactions).forEach((t) => {
-    const item = document.createElement('div');
-    item.className = 'transaction-item';
+    const item    = document.createElement('div');
+    const isOver  = spendLimit > 0 && t.amount > spendLimit;
+    item.className = 'transaction-item' + (isOver ? ' over-limit' : '');
 
-    // Colored dot matching the category color
     const color = getCategoryColor(t.category);
 
     item.innerHTML = `
       <div class="transaction-info">
         <span class="transaction-name">${escapeHtml(t.name)}</span>
-        <span class="transaction-amount">${formatCurrency(t.amount)}</span>
+        <span class="transaction-amount${isOver ? ' over-limit-amount' : ''}">${formatCurrency(t.amount)}${isOver ? ' <span class="limit-badge">over limit</span>' : ''}</span>
         <span class="transaction-category">
           <span class="cat-dot" style="background:${color};"></span>
           ${escapeHtml(t.category)}
@@ -355,7 +384,122 @@ function escapeHtml(str) {
 }
 
 /* =====================
+   Monthly Summary
+   ===================== */
+const MONTH_NAMES = [
+  'January','February','March','April','May','June',
+  'July','August','September','October','November','December',
+];
+
+let summaryYear  = new Date().getFullYear();
+let summaryMonth = new Date().getMonth(); // 0-indexed
+
+const prevMonthBtn      = document.getElementById('prevMonth');
+const nextMonthBtn      = document.getElementById('nextMonth');
+const summaryMonthLabel = document.getElementById('summaryMonthLabel');
+const summaryTotalEl    = document.getElementById('summaryTotal');
+const summaryBreakdown  = document.getElementById('summaryBreakdown');
+const summaryListEl     = document.getElementById('summaryList');
+const summaryEmptyMsg   = document.getElementById('summaryEmptyMsg');
+
+prevMonthBtn.addEventListener('click', () => {
+  summaryMonth--;
+  if (summaryMonth < 0) { summaryMonth = 11; summaryYear--; }
+  renderSummary();
+});
+
+nextMonthBtn.addEventListener('click', () => {
+  summaryMonth++;
+  if (summaryMonth > 11) { summaryMonth = 0; summaryYear++; }
+  renderSummary();
+});
+
+function renderSummary() {
+  summaryMonthLabel.textContent = `${MONTH_NAMES[summaryMonth]} ${summaryYear}`;
+
+  // Filter to the viewed month (transaction id = Date.now() timestamp)
+  const monthTx = transactions.filter((t) => {
+    const d = new Date(t.id);
+    return d.getFullYear() === summaryYear && d.getMonth() === summaryMonth;
+  });
+
+  const total = monthTx.reduce((sum, t) => sum + t.amount, 0);
+  summaryTotalEl.textContent = formatCurrency(total);
+
+  // Per-category breakdown bars
+  const catTotals = {};
+  monthTx.forEach((t) => {
+    catTotals[t.category] = (catTotals[t.category] || 0) + t.amount;
+  });
+
+  summaryBreakdown.innerHTML = Object.keys(catTotals).length === 0 ? '' :
+    Object.entries(catTotals)
+      .sort((a, b) => b[1] - a[1])
+      .map(([cat, amt]) => {
+        const color = getCategoryColor(cat);
+        const pct   = total > 0 ? ((amt / total) * 100).toFixed(1) : '0.0';
+        return `
+          <div class="summary-cat-row">
+            <span class="summary-cat-label">
+              <span class="cat-dot" style="background:${color};"></span>
+              ${escapeHtml(cat)}
+            </span>
+            <div class="summary-bar-wrap">
+              <div class="summary-bar" style="width:${pct}%; background:${color};"></div>
+            </div>
+            <span class="summary-cat-amount">${formatCurrency(amt)}</span>
+          </div>`;
+      }).join('');
+
+  // Transaction rows for this month
+  summaryListEl.querySelectorAll('.summary-tx-item').forEach((el) => el.remove());
+
+  if (monthTx.length === 0) {
+    summaryEmptyMsg.style.display = 'block';
+    return;
+  }
+  summaryEmptyMsg.style.display = 'none';
+
+  // Newest first
+  [...monthTx].reverse().forEach((t) => {
+    const color   = getCategoryColor(t.category);
+    const isOver  = spendLimit > 0 && t.amount > spendLimit;
+    const dateStr = new Date(t.id).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    const item    = document.createElement('div');
+    item.className = 'summary-tx-item' + (isOver ? ' over-limit' : '');
+    item.innerHTML = `
+      <span class="summary-tx-date">${dateStr}</span>
+      <span class="summary-tx-name">${escapeHtml(t.name)}</span>
+      <span class="transaction-category">
+        <span class="cat-dot" style="background:${color};"></span>
+        ${escapeHtml(t.category)}
+      </span>
+      <span class="summary-tx-amount${isOver ? ' over-limit-amount' : ''}">${formatCurrency(t.amount)}${isOver ? ' <span class="limit-badge">over limit</span>' : ''}</span>
+    `;
+    summaryListEl.appendChild(item);
+  });
+}
+
+/* =====================
+   Theme Toggle
+   ===================== */
+const STORAGE_KEY_THEME = 'expense_theme';
+const themeToggle       = document.getElementById('themeToggle');
+
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  themeToggle.textContent = theme === 'dark' ? '☀️' : '🌙';
+  localStorage.setItem(STORAGE_KEY_THEME, theme);
+}
+
+themeToggle.addEventListener('click', () => {
+  const current = document.documentElement.getAttribute('data-theme');
+  applyTheme(current === 'dark' ? 'light' : 'dark');
+});
+
+/* =====================
    Init
    ===================== */
+applyTheme(localStorage.getItem(STORAGE_KEY_THEME) || 'light');
 renderCategorySelect();
 render();
